@@ -201,13 +201,13 @@ export class FormulaPhysics {
     const baseMaxSteer = 0.46 / (1 + absSpeed * 0.0115);
 
     let safeMaxSteer = baseMaxSteer;
-    if (absSpeed > 18) {
+    if (absSpeed > 12) {
       const safeG = maxGripG * Math.min(tune.spinThresh, tune.flipThresh) * 0.93;
       const steerFactor = 1.18 + (this.isOffTrack ? 0.15 : 0);
       const calcMax = Math.atan((safeG * 9.81 * wheelbase) / (absSpeed * absSpeed * steerFactor));
-      safeMaxSteer = Math.min(baseMaxSteer, Math.max(0.032, calcMax));
+      safeMaxSteer = Math.min(baseMaxSteer, Math.max(0.004, calcMax));
     }
-    this.autoLimitRatio = Math.max(0.08, Math.min(1, safeMaxSteer / Math.max(0.001, baseMaxSteer)));
+    this.autoLimitRatio = Math.max(0.01, Math.min(1, safeMaxSteer / Math.max(0.001, baseMaxSteer)));
 
     // Steering response: sharper at low/mid speed, smoothly speed-damped at high speed.
     // When autoLimitSteer is enabled (default AUTO mode), clamp live right beneath rollover/spin edge!
@@ -218,6 +218,11 @@ export class FormulaPhysics {
     const steerRate = input.autoLimitSteer ? (11.5 / (1 + absSpeed * 0.008)) : (13.0 / (1 + absSpeed * 0.006));
     const steerLerp = 1 - Math.exp(-steerRate * dt);
     this.steerAngle += (targetSteer - this.steerAngle) * steerLerp;
+
+    // Immediately tighten current angle if speed spiked or surface grip dropped (e.g. kerb/grass)
+    if (input.autoLimitSteer && !this.isSpinning) {
+      this.steerAngle = Math.max(-safeMaxSteer, Math.min(safeMaxSteer, this.steerAngle));
+    }
 
     // === Engine / Gearbox Calculation ===
     const throttle = Math.max(0, Math.min(1, input.throttle));
@@ -398,7 +403,7 @@ export class FormulaPhysics {
 
       // If lateral G blows past the flip threshold -> VIOLENT LAUNCH & ROLLOVER!
       const flipTrigger = flipRatio > 1.0 && Math.abs(steerInput) > 0.65 && absSpeed > 34;
-      const kerbFlip = this.isOnKerb && Math.abs(this.latG) > 2.6 && Math.abs(steerInput) > 0.55 && absSpeed > 30;
+      const kerbFlip = !input.autoLimitSteer && this.isOnKerb && Math.abs(this.latG) > 2.6 && Math.abs(steerInput) > 0.55 && absSpeed > 30;
       if (flipTrigger || kerbFlip) {
         this.events.triggeredFlip = true;
         this.isAirborne = true;
