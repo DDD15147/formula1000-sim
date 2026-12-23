@@ -631,6 +631,165 @@ input[type='range'] {
   color: var(--muted) !important;
 }
 
+/* Counter-Steer Live Hint */
+.counter-hint {
+  position: fixed;
+  top: 14%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(18, 22, 30, 0.88);
+  border: 1.5px solid var(--amber);
+  color: var(--amber);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 16;
+  pointer-events: none;
+}
+
+.counter-hint.saving {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.steer-buttons-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.steer-mini-bar {
+  position: relative;
+  width: 146px;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.steer-mini-center {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.steer-mini-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 0%;
+  background: var(--cyan);
+  border-radius: 99px;
+}
+
+.steer-btn-row {
+  display: flex;
+  gap: 10px;
+}
+
+/* Horizontal Drag Slider Steering */
+.steer-slider-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(12, 16, 22, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
+  touch-action: none;
+}
+
+.slider-track {
+  position: relative;
+  width: 170px;
+  height: 44px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.slider-center-tick {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.slider-thumb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--cyan);
+  box-shadow: 0 4px 14px rgba(40, 185, 230, 0.5);
+  pointer-events: none;
+}
+
+.slider-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.steer-gyro-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.gyro-badge {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(40, 185, 230, 0.22);
+  border: 1px solid var(--cyan);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.seg-wrap {
+  flex-wrap: wrap;
+}
+
+.seg-wrap .seg-btn {
+  min-width: calc(50% - 4px);
+}
+
+.setting-desc {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* Lift telemetry boxes above touch controls when enabled on desktop/tablet */
+body.touch-on .hud-bottom-left {
+  bottom: max(124px, calc(env(safe-area-inset-bottom) + 114px));
+}
+body.touch-on .hud-bottom-right {
+  bottom: max(142px, calc(env(safe-area-inset-bottom) + 132px));
+}
+
 /* Mobile Responsive Adjustments */
 @media (max-width: 720px) {
   .overlay { padding: 14px; }

@@ -99,6 +99,9 @@ export class FormulaPhysics {
     this.braking = false;
     this.bounce = 0;
     this.flipRecoverTimer = 0;
+    this.counterDir = 0;
+    this.isCounterSteering = false;
+    this.autoLimitRatio = 1.0;
 
     // Frame events for audio/HUD/FX
     this.events = {
@@ -108,6 +111,7 @@ export class FormulaPhysics {
       scrapeSparks: 0,
       triggeredSpin: false,
       triggeredFlip: false,
+      savedSpin: false,
     };
 
     this.lastTrackInfo = this.track.getClosestTrackInfo(this.x, this.z, this.trackHint);
@@ -149,6 +153,7 @@ export class FormulaPhysics {
     this.events.scrapeSparks = 0;
     this.events.triggeredSpin = false;
     this.events.triggeredFlip = false;
+    this.events.savedSpin = false;
 
     dt = Math.min(dt, 0.05);
     const tune = MODE_TUNING[this.mode] || MODE_TUNING.normal;
@@ -175,12 +180,6 @@ export class FormulaPhysics {
     this.speed = vFwd;
     this.speedKmh = absSpeed * 3.6;
 
-    // Steering response: sharper at low/mid speed, still responsive enough at 350+ km/h to flip if you yank it!
-    const steerInput = Math.max(-1, Math.min(1, input.steer)) * this.steerSensitivity;
-    const targetSteer = steerInput * (0.46 / (1 + absSpeed * 0.0115));
-    const steerLerp = 1 - Math.exp(-15 * dt);
-    this.steerAngle += (targetSteer - this.steerAngle) * steerLerp;
-
     // Track surface query
     const trackInfo = this.track.getClosestTrackInfo(this.x, this.z, this.trackHint);
     this.trackHint = trackInfo.index;
@@ -193,6 +192,32 @@ export class FormulaPhysics {
     // Aerodynamic downforce scales with v^2 (gives unreal high-speed grip!)
     const downforceN = 1.95 * absSpeed * absSpeed; // ~17,500 N at 95 m/s (342 km/h) -> nearly 1.8G extra load!
     const normalForce = CAR_SPECS.mass * 9.81 + downforceN;
+
+    // Real-time maximum steering angle before spinout / rollover
+    const wheelbase = 2.72;
+    const baseMu = 2.05 * tune.gripMult * surfaceGrip;
+    const maxLatForce = normalForce * baseMu;
+    const maxGripG = maxLatForce / (CAR_SPECS.mass * 9.81);
+    const baseMaxSteer = 0.46 / (1 + absSpeed * 0.0115);
+
+    let safeMaxSteer = baseMaxSteer;
+    if (absSpeed > 18) {
+      const safeG = maxGripG * Math.min(tune.spinThresh, tune.flipThresh) * 0.93;
+      const steerFactor = 1.18 + (this.isOffTrack ? 0.15 : 0);
+      const calcMax = Math.atan((safeG * 9.81 * wheelbase) / (absSpeed * absSpeed * steerFactor));
+      safeMaxSteer = Math.min(baseMaxSteer, Math.max(0.032, calcMax));
+    }
+    this.autoLimitRatio = Math.max(0.08, Math.min(1, safeMaxSteer / Math.max(0.001, baseMaxSteer)));
+
+    // Steering response: sharper at low/mid speed, smoothly speed-damped at high speed.
+    // When autoLimitSteer is enabled (default AUTO mode), clamp live right beneath rollover/spin edge!
+    const steerInput = Math.max(-1, Math.min(1, input.steer)) * this.steerSensitivity;
+    const rawTarget = steerInput * (input.autoLimitSteer ? safeMaxSteer : baseMaxSteer);
+    const maxAllowed = input.autoLimitSteer && !this.isSpinning ? safeMaxSteer : baseMaxSteer;
+    const targetSteer = Math.max(-maxAllowed, Math.min(maxAllowed, rawTarget));
+    const steerRate = input.autoLimitSteer ? (11.5 / (1 + absSpeed * 0.008)) : (13.0 / (1 + absSpeed * 0.006));
+    const steerLerp = 1 - Math.exp(-steerRate * dt);
+    this.steerAngle += (targetSteer - this.steerAngle) * steerLerp;
 
     // === Engine / Gearbox Calculation ===
     const throttle = Math.max(0, Math.min(1, input.throttle));
@@ -282,19 +307,13 @@ export class FormulaPhysics {
     this.isFlipped = !upright || (this.y > 0.25 && Math.abs(this.roll) > 1.0);
 
     if (!this.isAirborne && upright) {
-      // === Tire Lateral Grip & Thrilling Spin/Roll Dynamics ===
-      const baseMu = 2.05 * tune.gripMult * surfaceGrip;
-      const maxLatForce = normalForce * baseMu;
-
       // Desired yaw rate from bicycle steering model
-      const wheelbase = 2.72;
       const steerTurn = Math.tan(this.steerAngle) / wheelbase;
       const targetYawRate = vFwd * steerTurn * (1.18 + (this.isOffTrack ? 0.15 : 0));
 
       // Lateral acceleration demand
       const rawLatDemand = vFwd * targetYawRate;
       const latDemandG = Math.abs(rawLatDemand) / 9.81;
-      const maxGripG = maxLatForce / (CAR_SPECS.mass * 9.81);
 
       // Slip angle computation
       this.slipAngle = absSpeed > 3 ? Math.atan2(vLat, Math.abs(vFwd)) : 0;
@@ -306,7 +325,7 @@ export class FormulaPhysics {
       this.rollDanger = Math.max(0, Math.min(1, (flipRatio - 0.58) / 0.42));
 
       // Trigger SPINOUT (세로 회전축 스핀!) if exceeding rear grip or violently snapping
-      const violentBrakeTurn = brake > 0.4 && Math.abs(steerInput) > 0.72 && absSpeed > 42;
+      const violentBrakeTurn = brake > 0.4 && Math.abs(steerInput) > 0.72 && absSpeed > 42 && !input.autoLimitSteer;
       const overRearGrip = (spinRatio > 1.0 && absSpeed > 26) || (violentBrakeTurn && absSpeed > 48);
 
       if (overRearGrip && !this.isSpinning) {
@@ -318,22 +337,40 @@ export class FormulaPhysics {
       }
 
       if (this.isSpinning) {
-        // Reduced rear grip while spinning -> dramatic 360/540 spin!
-        const spinDamp = 1.65;
-        this.yawRate += (targetYawRate * 0.2 - this.yawRate) * Math.min(1, spinDamp * dt);
-        // Apply lateral sliding friction (allows big smoky slides)
-        const slideGrip = maxLatForce * 0.38;
-        const desiredLatF = -Math.sign(vLat) * Math.min(Math.abs(vLat) * 9000, slideGrip);
-        aLat = (desiredLatF + latDrag) / CAR_SPECS.mass;
+        // Counter-steer detection: steering opposite to the spin direction (yawRate)!
+        this.counterDir = Math.abs(this.yawRate) > 0.3 ? -Math.sign(this.yawRate) : 0;
+        const counterStrength = this.counterDir !== 0 ? Math.max(0, Math.min(1, steerInput * this.counterDir)) : 0;
+        this.isCounterSteering = counterStrength > 0.12;
 
-        // Slight drag slowdown during a spin
-        vFwd *= Math.max(0, 1 - 0.32 * dt);
+        if (this.isCounterSteering) {
+          // Successful counter-steer: rapidly damp yaw rotation and restore rear grip!
+          const recoverDamp = 2.6 + counterStrength * 3.8;
+          this.yawRate += (0 - this.yawRate) * Math.min(1, recoverDamp * dt);
+          const recoverGrip = maxLatForce * (0.62 + counterStrength * 0.32);
+          const desiredLatF = -Math.sign(vLat) * Math.min(Math.abs(vLat) * 11000, recoverGrip);
+          aLat = (desiredLatF + latDrag) / CAR_SPECS.mass;
+          vFwd *= Math.max(0, 1 - 0.10 * dt);
+        } else {
+          // Not counter-steering (or steering into spin): dramatic 360/540 spin!
+          const spinDamp = 1.45;
+          this.yawRate += (targetYawRate * 0.25 - this.yawRate) * Math.min(1, spinDamp * dt);
+          const slideGrip = maxLatForce * 0.36;
+          const desiredLatF = -Math.sign(vLat) * Math.min(Math.abs(vLat) * 9000, slideGrip);
+          aLat = (desiredLatF + latDrag) / CAR_SPECS.mass;
+          vFwd *= Math.max(0, 1 - 0.30 * dt);
+        }
 
-        // Recover out of spin once yaw settles or speed drops
-        if (Math.abs(this.yawRate) < 0.75 && Math.abs(this.slipAngle) < 0.28) {
+        // Recover out of spin once yaw settles or slip angle closes
+        if (Math.abs(this.yawRate) < 0.72 && Math.abs(this.slipAngle) < 0.26) {
+          const wasCounter = this.isCounterSteering;
           this.isSpinning = false;
+          this.counterDir = 0;
+          this.isCounterSteering = false;
+          if (wasCounter) this.events.savedSpin = true;
         }
       } else {
+        this.counterDir = 0;
+        this.isCounterSteering = false;
         // Normal glued high-downforce Formula cornering!
         const gripLerp = 1 - Math.exp(-11.5 * dt);
         this.yawRate += (targetYawRate - this.yawRate) * gripLerp;

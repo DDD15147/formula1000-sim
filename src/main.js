@@ -446,7 +446,10 @@ function startGame() {
   started = true;
   titleOverlay.classList.add('hidden');
   hud.classList.remove('hidden');
-  if ($('set-touch').checked) touchControls.classList.remove('hidden');
+  if ($('set-touch').checked) {
+    touchControls.classList.remove('hidden');
+    document.body.classList.add('touch-on');
+  }
   showToast('1000 HP READY — GO!', 'good', 1500);
 }
 
@@ -495,8 +498,9 @@ $('set-sens').addEventListener('input', (e) => {
   $('set-sens-val').textContent = `${physics.steerSensitivity.toFixed(2).replace(/\.00$/, '.0')}×`;
 });
 $('set-touch').addEventListener('change', (e) => {
-  if (started && e.target.checked) touchControls.classList.remove('hidden');
-  else touchControls.classList.add('hidden');
+  const show = started && e.target.checked;
+  touchControls.classList.toggle('hidden', !show);
+  document.body.classList.toggle('touch-on', show);
 });
 
 $('mode-auto').addEventListener('click', () => {
@@ -521,6 +525,126 @@ for (const mode of ['arcade', 'normal', 'extreme']) {
     showToast(`PHYSICS: ${mode.toUpperCase()}`, 'info', 950);
   });
 }
+
+// ===== Multi-Mode Steering System (Default: AUTO limit progressive ramp!) =====
+let steerMode = 'auto'; // 'auto' | 'ramp' | 'slider' | 'gyro'
+let showCounterGuide = true;
+let rampSteer = 0;      // smoothed -1..+1 for auto/ramp buttons & keyboard
+let sliderSteer = 0;    // analog -1..+1 for horizontal drag slider
+let gyroSteer = 0;      // analog -1..+1 from device orientation
+let gyroActive = false;
+
+const STEER_MODE_DESC = {
+  auto: '속도·그립을 실시간 계산해 전복 직전까지만 점진 조향',
+  ramp: '버튼을 길게 누를수록 부드럽게 증가 (제한 해제: 스핀/전복 가능)',
+  slider: '좌우로 드래그하여 0~100% 아날로그 조향 (손 떼면 자동 센터)',
+  gyro: '스마트폰을 좌우로 기울여 아날로그 조향 (가로 모드 권장)',
+};
+
+function applySteerMode(mode) {
+  steerMode = mode;
+  for (const m of ['auto', 'ramp', 'slider', 'gyro']) {
+    $(`steer-${m}`).classList.toggle('active', m === mode);
+  }
+  $('steer-mode-desc').textContent = STEER_MODE_DESC[mode];
+  $('steer-buttons-wrap').classList.toggle('hidden', mode !== 'auto' && mode !== 'ramp');
+  $('steer-slider-wrap').classList.toggle('hidden', mode !== 'slider');
+  $('steer-gyro-wrap').classList.toggle('hidden', mode !== 'gyro');
+
+  if (mode === 'gyro') {
+    enableGyro();
+  }
+  rampSteer = 0;
+  sliderSteer = 0;
+  showToast(`STEER: ${mode.toUpperCase()}`, 'info', 950);
+}
+
+for (const mode of ['auto', 'ramp', 'slider', 'gyro']) {
+  $(`steer-${mode}`).addEventListener('click', () => applySteerMode(mode));
+}
+
+$('set-counter-guide').addEventListener('change', (e) => {
+  showCounterGuide = e.target.checked;
+  if (!showCounterGuide) $('counter-hint').classList.add('hidden');
+});
+
+// Horizontal Drag Slider steering
+const sliderWrap = $('steer-slider-wrap');
+const sliderThumb = $('slider-thumb');
+let sliderPointerId = null;
+let sliderOriginX = 0;
+const SLIDER_RANGE_PX = 62;
+
+function updateSliderVisual(val) {
+  sliderThumb.style.left = `${50 - val * 38}%`;
+}
+
+sliderWrap.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  sliderPointerId = e.pointerId;
+  sliderOriginX = e.clientX;
+  sliderWrap.setPointerCapture(e.pointerId);
+  sound.init();
+});
+
+sliderWrap.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== sliderPointerId) return;
+  e.preventDefault();
+  const dx = e.clientX - sliderOriginX;
+  // Positive steer = LEFT (+1), so dragging left (dx < 0) => positive steer!
+  sliderSteer = Math.max(-1, Math.min(1, -dx / SLIDER_RANGE_PX));
+  updateSliderVisual(sliderSteer);
+});
+
+function releaseSlider(e) {
+  if (e.pointerId !== sliderPointerId) return;
+  sliderPointerId = null;
+  sliderSteer = 0;
+  updateSliderVisual(0);
+}
+sliderWrap.addEventListener('pointerup', releaseSlider);
+sliderWrap.addEventListener('pointercancel', releaseSlider);
+
+// Gyroscope (DeviceOrientation) steering
+function handleDeviceOrientation(e) {
+  if (steerMode !== 'gyro') return;
+  const orient = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+  let tiltDeg = 0;
+  if (orient === 90) tiltDeg = e.beta || 0;
+  else if (orient === -90 || orient === 270) tiltDeg = -(e.beta || 0);
+  else tiltDeg = e.gamma || 0;
+
+  // Deadzone + smooth mapping (±24° tilt = full steer)
+  const dead = 2.0;
+  const mag = Math.max(0, Math.abs(tiltDeg) - dead) / 22;
+  const raw = Math.max(-1, Math.min(1, -Math.sign(tiltDeg) * mag));
+  gyroSteer += (raw - gyroSteer) * 0.25;
+}
+
+async function enableGyro() {
+  if (gyroActive) return;
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    $('btn-gyro-perm').classList.remove('hidden');
+  } else if ('DeviceOrientationEvent' in window) {
+    window.addEventListener('deviceorientation', handleDeviceOrientation);
+    gyroActive = true;
+    $('btn-gyro-perm').classList.add('hidden');
+  }
+}
+
+$('btn-gyro-perm').addEventListener('click', async () => {
+  try {
+    const res = await DeviceOrientationEvent.requestPermission();
+    if (res === 'granted') {
+      window.addEventListener('deviceorientation', handleDeviceOrientation);
+      gyroActive = true;
+      $('btn-gyro-perm').classList.add('hidden');
+      showToast('자이로 센서 활성화 완료', 'good', 1200);
+    }
+  } catch (err) {
+    showToast('자이로 권한이 거부되었습니다', 'danger', 1400);
+  }
+});
 
 // ===== Window Resize =====
 window.addEventListener('resize', () => {
@@ -648,6 +772,42 @@ function updateHUD() {
   const danger = Math.max(physics.rollDanger, physics.spinDanger);
   $('danger-fill').style.width = `${Math.round(danger * 100)}%`;
 
+  // Real-time AUTO steering limit readout
+  $('hud-limit-pct').textContent = steerMode === 'auto'
+    ? `${Math.round(physics.autoLimitRatio * 100)}%`
+    : 'OFF';
+
+  // Live steering mini-bar inside touch button control
+  const steerVisual = steerMode === 'slider' ? sliderSteer : steerMode === 'gyro' ? gyroSteer : rampSteer;
+  const fillEl = $('steer-mini-fill');
+  if (fillEl) {
+    const pct = Math.min(50, Math.abs(steerVisual) * 50);
+    if (steerVisual >= 0) {
+      fillEl.style.left = `${50 - pct}%`;
+      fillEl.style.width = `${pct}%`;
+    } else {
+      fillEl.style.left = '50%';
+      fillEl.style.width = `${pct}%`;
+    }
+    fillEl.style.background = steerMode === 'auto' && Math.abs(steerVisual) > 0.85 ? '#f5b32e' : '#28b9e6';
+  }
+
+  // Live Counter-Steer Arrow Guide
+  const ch = $('counter-hint');
+  if (showCounterGuide && physics.isSpinning && physics.counterDir !== 0 && !physics.isFlipped) {
+    ch.classList.remove('hidden');
+    ch.classList.toggle('saving', physics.isCounterSteering);
+    if (physics.counterDir > 0) {
+      $('counter-arrow').textContent = '◀';
+      $('counter-text').textContent = physics.isCounterSteering ? 'SAVING!' : 'COUNTER LEFT';
+    } else {
+      $('counter-arrow').textContent = '▶';
+      $('counter-text').textContent = physics.isCounterSteering ? 'SAVING!' : 'COUNTER RIGHT';
+    }
+  } else {
+    ch.classList.add('hidden');
+  }
+
   // Turn badge
   const turn = track.getNearestTurn(physics.lastTrackInfo.index);
   $('hud-turn').textContent = turn ? turn.name : 'STRAIGHT';
@@ -662,10 +822,38 @@ function loop(now) {
 
   if (flipToastCooldown > 0) flipToastCooldown -= dt;
 
-  // Gather input
-  const steer =
+  // Gather digital button/key direction
+  const rawBtnDir =
     (keys.KeyA || keys.ArrowLeft || touchState.left ? 1 : 0) -
     (keys.KeyD || keys.ArrowRight || touchState.right ? 1 : 0);
+
+  // Smooth progressive ramp (NO binary instant 100% full-lock snap!)
+  const speedRatio = Math.min(1, physics.speedKmh / 320);
+  const rampUpRate = steerMode === 'auto'
+    ? (2.6 - speedRatio * 1.15)  // gentle progressive ramp at high speed
+    : (3.2 - speedRatio * 1.0);
+  const returnRate = 6.2;
+
+  if (rawBtnDir !== 0) {
+    if (rampSteer * rawBtnDir < 0) {
+      // Quick sign reversal for crisp counter-steering!
+      rampSteer += rawBtnDir * returnRate * dt;
+    } else {
+      rampSteer = Math.max(-1, Math.min(1, rampSteer + rawBtnDir * rampUpRate * dt));
+    }
+  } else {
+    const stepBack = returnRate * dt;
+    if (Math.abs(rampSteer) <= stepBack) rampSteer = 0;
+    else rampSteer -= Math.sign(rampSteer) * stepBack;
+  }
+
+  // Pick final steering source based on selected mode (keyboard always works!)
+  let steer = rampSteer;
+  if (rawBtnDir === 0) {
+    if (steerMode === 'slider') steer = sliderSteer;
+    else if (steerMode === 'gyro') steer = gyroSteer;
+  }
+
   const throttle = started && (keys.KeyW || keys.ArrowUp || touchState.gas) ? 1 : 0;
   const brake = started && (keys.KeyS || keys.ArrowDown || keys.Space || touchState.brake) ? 1 : 0;
 
@@ -674,16 +862,20 @@ function loop(now) {
       steer,
       throttle,
       brake,
+      autoLimitSteer: steerMode === 'auto',
       shiftUp: pendingShiftUp,
       shiftDown: pendingShiftDown,
     });
     pendingShiftUp = false;
     pendingShiftDown = false;
 
-    // Events: ultra-fast upshift pop, spin, flip, sparks!
+    // Events: ultra-fast upshift pop, spin, save, flip, sparks!
     if (physics.events.shiftedUp) {
       sound.playUpshiftPop();
       camShake = Math.max(camShake, 0.09);
+    }
+    if (physics.events.savedSpin) {
+      showToast('SAVED! 카운터 스티어 성공!', 'good', 1500);
     }
     if (physics.events.hitBarrier > 0.05) {
       sound.playImpact(physics.events.hitBarrier);

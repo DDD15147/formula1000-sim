@@ -111,6 +111,12 @@
         <!-- Center Event Toast -->
         <div id="event-toast" class="event-toast hidden"></div>
 
+        <!-- Live Counter-Steer Hint -->
+        <div id="counter-hint" class="counter-hint hidden">
+          <span id="counter-arrow">◀</span>
+          <span id="counter-text">COUNTER</span>
+        </div>
+
         <!-- Bottom Left: G-Force & Stability -->
         <div class="hud-bottom-left glass">
           <div class="g-meter">
@@ -124,6 +130,7 @@
             <div class="g-readout">
               <div><span class="lbl">LAT</span> <span id="hud-latg" class="mono">0.0G</span></div>
               <div><span class="lbl">ROLL</span> <span id="hud-roll-txt" class="mono">OK</span></div>
+              <div><span class="lbl">LIM</span> <span id="hud-limit-pct" class="mono">100%</span></div>
             </div>
           </div>
           <div class="danger-bar-wrap">
@@ -150,8 +157,32 @@
         <!-- Touch Controls (Mobile / Tablet) -->
         <div id="touch-controls" class="touch-controls hidden">
           <div class="touch-left">
-            <button id="t-left" class="touch-btn steer" type="button" aria-label="좌회전">◀</button>
-            <button id="t-right" class="touch-btn steer" type="button" aria-label="우회전">▶</button>
+            <!-- Ramp / Auto-Limit Buttons -->
+            <div id="steer-buttons-wrap" class="steer-buttons-wrap">
+              <div class="steer-mini-bar">
+                <div class="steer-mini-center"></div>
+                <div id="steer-mini-fill" class="steer-mini-fill"></div>
+              </div>
+              <div class="steer-btn-row">
+                <button id="t-left" class="touch-btn steer" type="button" aria-label="좌회전">◀</button>
+                <button id="t-right" class="touch-btn steer" type="button" aria-label="우회전">▶</button>
+              </div>
+            </div>
+
+            <!-- Horizontal Drag Slider -->
+            <div id="steer-slider-wrap" class="steer-slider-wrap hidden" aria-label="드래그 조향 슬라이더">
+              <div class="slider-track">
+                <div class="slider-center-tick"></div>
+                <div id="slider-thumb" class="slider-thumb"></div>
+              </div>
+              <span class="slider-hint">좌우 드래그 조향</span>
+            </div>
+
+            <!-- Gyro Active Indicator -->
+            <div id="steer-gyro-wrap" class="steer-gyro-wrap hidden">
+              <span class="gyro-badge">GYRO 조향 중</span>
+              <button id="btn-gyro-perm" class="touch-btn shift hidden" type="button">센서 허용</button>
+            </div>
           </div>
           <div class="touch-right">
             <div class="touch-shift-row">
@@ -184,6 +215,22 @@
         <label class="setting-toggle">
           <span>속도 연동 광각 부스트 (고속 시 추가 확대)</span>
           <input id="set-dyn-fov" type="checkbox" checked />
+        </label>
+
+        <div class="setting-group">
+          <span class="setting-label">조향 방식 (기본: 전복 방지 AUTO 제한)</span>
+          <div class="seg-btns seg-wrap">
+            <button id="steer-auto" class="seg-btn active" type="button">AUTO 제한</button>
+            <button id="steer-ramp" class="seg-btn" type="button">가변 버튼</button>
+            <button id="steer-slider" class="seg-btn" type="button">드래그</button>
+            <button id="steer-gyro" class="seg-btn" type="button">자이로</button>
+          </div>
+          <span id="steer-mode-desc" class="setting-desc">속도·그립을 실시간 계산해 전복 직전까지만 점진 조향</span>
+        </div>
+
+        <label class="setting-toggle">
+          <span>카운터 스티어 방향 가이드 (◀/▶)</span>
+          <input id="set-counter-guide" type="checkbox" checked />
         </label>
 
         <div class="setting-group">
