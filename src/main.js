@@ -47,6 +47,7 @@ scene.fog = new THREE.FogExp2(0xa6c8e8, 0.00072);
 // Default FOV 100° as requested!
 let baseFov = 100;
 let dynamicFovBoost = true;
+let camDistLock = true;
 const camera = new THREE.PerspectiveCamera(baseFov, window.innerWidth / window.innerHeight, 0.12, 2400);
 
 // Sunlit sky dome gradient
@@ -493,6 +494,18 @@ $('set-fov').addEventListener('input', (e) => {
 $('set-dyn-fov').addEventListener('change', (e) => {
   dynamicFovBoost = e.target.checked;
 });
+$('set-cam-lock').addEventListener('change', (e) => {
+  camDistLock = e.target.checked;
+  showToast(camDistLock ? '카메라 거리 고정 ON' : '이전 버전 카메라 거리 ON', 'info', 1000);
+});
+function applyBtnScale(val) {
+  touchControls.style.setProperty('--btn-scale', String(val));
+  $('set-btn-scale-val').textContent = `${Number(val).toFixed(2).replace(/\.00$/, '.0')}×`;
+}
+applyBtnScale(1.25);
+$('set-btn-scale').addEventListener('input', (e) => {
+  applyBtnScale(e.target.value);
+});
 $('set-sens').addEventListener('input', (e) => {
   physics.steerSensitivity = Number(e.target.value);
   $('set-sens-val').textContent = `${physics.steerSensitivity.toFixed(2).replace(/\.00$/, '.0')}×`;
@@ -695,17 +708,23 @@ function updateCamera(dt) {
   const sy = (Math.random() - 0.5) * shakeAmt;
 
   if (mode.id === 'chase') {
-    const chaseDist = 5.15 + speedNorm * 1.15;
+    const chaseDist = camDistLock ? 5.15 : (5.15 + speedNorm * 1.15);
+    const chaseHeight = camDistLock ? 2.12 : (2.12 + speedNorm * 0.12);
     const desiredPos = carPos.clone()
       .addScaledVector(fwd, -chaseDist)
-      .add(new THREE.Vector3(0, 2.12 + speedNorm * 0.12, 0))
+      .add(new THREE.Vector3(0, chaseHeight, 0))
       .addScaledVector(right, -physics.steerAngle * 0.85);
     const desiredLook = carPos.clone()
       .addScaledVector(fwd, 10)
       .add(new THREE.Vector3(0, 0.85, 0));
 
-    camPos.lerp(desiredPos, 1 - Math.exp(-14 * dt));
-    camLook.lerp(desiredLook, 1 - Math.exp(-18 * dt));
+    if (camDistLock) {
+      camPos.copy(desiredPos);
+      camLook.copy(desiredLook);
+    } else {
+      camPos.lerp(desiredPos, 1 - Math.exp(-14 * dt));
+      camLook.lerp(desiredLook, 1 - Math.exp(-18 * dt));
+    }
     camera.position.set(camPos.x + sx, Math.max(0.45, camPos.y + sy), camPos.z);
     camera.lookAt(camLook);
     // Subtle thrilling horizon lean into corners

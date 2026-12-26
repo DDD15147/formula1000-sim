@@ -486,10 +486,30 @@ kbd {
   border-color: var(--cyan);
 }
 
-.touch-btn.steer { width: 68px; height: 68px; font-size: 22px; }
-.touch-btn.shift { width: 68px; height: 38px; font-size: 12px; }
-.touch-btn.brake { width: 68px; height: 64px; background: rgba(255, 51, 71, 0.28); border-color: rgba(255, 51, 71, 0.5); }
-.touch-btn.gas { width: 82px; height: 74px; background: rgba(40, 185, 230, 0.32); border-color: rgba(40, 185, 230, 0.65); }
+.touch-btn.steer {
+  width: calc(68px * var(--btn-scale, 1.25));
+  height: calc(68px * var(--btn-scale, 1.25));
+  font-size: calc(22px * var(--btn-scale, 1.25));
+}
+.touch-btn.shift {
+  width: calc(68px * var(--btn-scale, 1.25));
+  height: calc(38px * var(--btn-scale, 1.25));
+  font-size: calc(12px * var(--btn-scale, 1.25));
+}
+.touch-btn.brake {
+  width: calc(68px * var(--btn-scale, 1.25));
+  height: calc(64px * var(--btn-scale, 1.25));
+  font-size: calc(16px * var(--btn-scale, 1.25));
+  background: rgba(255, 51, 71, 0.28);
+  border-color: rgba(255, 51, 71, 0.5);
+}
+.touch-btn.gas {
+  width: calc(82px * var(--btn-scale, 1.25));
+  height: calc(74px * var(--btn-scale, 1.25));
+  font-size: calc(16px * var(--btn-scale, 1.25));
+  background: rgba(40, 185, 230, 0.32);
+  border-color: rgba(40, 185, 230, 0.65);
+}
 
 /* ===== Settings Drawer ===== */
 .drawer {
@@ -667,7 +687,7 @@ input[type='range'] {
 
 .steer-mini-bar {
   position: relative;
-  width: 146px;
+  width: calc(146px * var(--btn-scale, 1.25));
   height: 6px;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.14);

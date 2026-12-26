@@ -217,6 +217,11 @@
           <input id="set-dyn-fov" type="checkbox" checked />
         </label>
 
+        <label class="setting-toggle">
+          <span>가속 시 카메라 거리 고정 (끄면 이전 버전처럼 멀어짐)</span>
+          <input id="set-cam-lock" type="checkbox" checked />
+        </label>
+
         <div class="setting-group">
           <span class="setting-label">조향 방식 (기본: 전복 방지 AUTO 제한)</span>
           <div class="seg-btns seg-wrap">
@@ -261,6 +266,14 @@
         <label class="setting-toggle">
           <span>모바일 터치 버튼 표시</span>
           <input id="set-touch" type="checkbox" />
+        </label>
+
+        <label class="setting-row">
+          <div class="setting-top">
+            <span>터치 버튼 크기</span>
+            <strong id="set-btn-scale-val">1.25×</strong>
+          </div>
+          <input id="set-btn-scale" type="range" min="0.8" max="1.8" step="0.05" value="1.25" />
         </label>
 
         <button id="btn-restart-grid" class="btn-secondary full-w" type="button">스타팅 그리드로 재시작</button>

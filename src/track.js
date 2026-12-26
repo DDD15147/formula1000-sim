@@ -423,6 +423,69 @@ export function buildTrack(scene) {
   group.add(buildBarrierCap(-BARRIER_OFFSET + 0.04));
   group.add(buildBarrierCap(BARRIER_OFFSET - 0.04));
 
+  // === Trackside Sponsor Fence Ads (5:1 ratio, repeating & mixed zones) ===
+  const texLoader = new THREE.TextureLoader();
+  const adSpecs = [
+    { key: 'claude', url: './ads/ad-claude.png' },
+    { key: 'oralb', url: './ads/ad-oralb.png' },
+    { key: 'marlboro', url: './ads/ad-marlboro.png' },
+    { key: 'rolex', url: './ads/ad-rolex.png' },
+  ];
+  const adMats = adSpecs.map(({ url }) => {
+    const tex = texLoader.load(url);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.55,
+      metalness: 0.05,
+    });
+  });
+
+  // Exact 5:1 ratio board fitted neatly to the 1.35m barrier wall
+  const adGeo = new THREE.PlaneGeometry(6.2, 1.24);
+  const adBuckets = [[], [], [], []]; // indices matching adSpecs
+  const adHelper = new THREE.Object3D();
+
+  function pickSponsorIndex(sampleIdx, side, slot) {
+    const p = sampleIdx / SAMPLES;
+    // Repeating signature sponsor zones & mixed all-4 zones
+    if (p < 0.085) return 3;                                // Main Straight: ROLEX
+    if (p < 0.21) return 2;                                 // T01–T03 back straight: Marlboro
+    if (p < 0.32) return 0;                                 // T03–T04 straight: Claude
+    if (p < 0.44) return (slot + (side > 0 ? 2 : 0)) % 4;   // T04–T06 S-curves: Mixed all 4
+    if (p < 0.57) return 1;                                 // T07–T09 sweepers: Oral-B
+    if (p < 0.74) return (slot + (side > 0 ? 1 : 0)) % 4;   // T10–T12: Mixed all 4
+    if (p < 0.87) return (slot % 2 === 0) ? 2 : 3;          // T13–T15: Marlboro & ROLEX
+    return (slot + (side > 0 ? 3 : 0)) % 4;                 // T16–T18 final sector: Mixed all 4
+  }
+
+  let adSlot = 0;
+  for (let i = 0; i < SAMPLES; i += 2) {
+    const p = points[i];
+    const r = rights[i];
+    for (const side of [-1, 1]) {
+      const wp = p.clone().addScaledVector(r, side * (BARRIER_OFFSET - 0.16));
+      wp.y = 0.68;
+      adHelper.position.copy(wp);
+      // Face inward toward track centerline so text reads upright and never mirrored
+      adHelper.lookAt(wp.x - side * r.x * 4, wp.y, wp.z - side * r.z * 4);
+      adHelper.updateMatrix();
+      const sIdx = pickSponsorIndex(i, side, adSlot);
+      adBuckets[sIdx].push(adHelper.matrix.clone());
+    }
+    adSlot++;
+  }
+
+  adBuckets.forEach((matrices, sIdx) => {
+    if (matrices.length === 0) return;
+    const mesh = new THREE.InstancedMesh(adGeo, adMats[sIdx], matrices.length);
+    matrices.forEach((m, j) => mesh.setMatrixAt(j, m));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  });
+
   // Checkered Finish line (index 0) and Start line (index ~24)
   const finishMat = new THREE.MeshStandardMaterial({
     map: makeCheckeredTexture(),
