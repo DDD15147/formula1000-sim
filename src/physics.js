@@ -1,18 +1,18 @@
 /**
- * 1,000 kg / 1,000 HP Open-Wheel Formula Physics Engine
+ * 600 kg / 800 HP Open-Wheel Formula Physics Engine
  *
  * Key design goals from the user:
- *  - Mass: 1,000 kg (1 ton)
- *  - Power: 1,000 HP (~745.7 kW)
+ *  - Mass: 600 kg (ultralight Formula weight)
+ *  - Power: 800 HP (~596.6 kW)
  *  - Ultra-fast seamless shifting (7-speed sequential, ~15ms shift!)
  *  - Generously strong cornering grip so driving feels insane & glued at speed
  *  - Push too hard -> car can SPIN OUT violently (vertical yaw axis) OR FLIP / ROLL OVER (longitudinal axis)!
  */
 
 export const CAR_SPECS = {
-  mass: 1000, // kg
-  maxHP: 1000, // hp
-  maxPowerWatts: 1000 * 745.7, // ~745.7 kW
+  mass: 600, // kg
+  maxHP: 800, // hp
+  maxPowerWatts: 800 * 745.7, // ~596.6 kW
   idleRPM: 2400,
   redlineRPM: 14500,
   peakPowerRPM: 13600,
@@ -262,7 +262,7 @@ export class FormulaPhysics {
       }
     }
 
-    // Power-to-force (1000 HP = 745.7 kW at 1000 kg => INSANE acceleration!)
+    // Power-to-force (800 HP = 596.6 kW at 600 kg => 1.33 HP/kg!)
     let driveForce = 0;
     const shiftEfficiency = this.shiftTimer > 0 ? 0.88 : 1.0; // Nearly ZERO torque interruption!
     if (!this.isFlipped && !this.isAirborne && effectiveGear > 0.01) {
@@ -271,12 +271,12 @@ export class FormulaPhysics {
       const torqueFactor = 0.68 + 0.36 * Math.sin(Math.min(1, rpmNorm * 1.08) * Math.PI * 0.72);
       const speedSafe = Math.max(10.5, absSpeed);
       const powerAtWheel = CAR_SPECS.maxPowerWatts * shiftEfficiency * torqueFactor;
-      const rawDrive = Math.min(powerAtWheel / speedSafe, 17800); // Launch traction cap (~1.8G launch!)
+      const rawDrive = Math.min(powerAtWheel / speedSafe, 10800); // Launch traction cap (~1.84G launch!)
 
       if (this.gear === 0) {
         // Reverse gear driven by brake/reverse pedal or throttle
         const revInput = brake > 0.05 ? brake : throttle;
-        driveForce = -revInput * Math.min(rawDrive * 0.55, 6500);
+        driveForce = -revInput * Math.min(rawDrive * 0.55, 4200);
       } else {
         driveForce = throttle * rawDrive;
       }
@@ -287,18 +287,18 @@ export class FormulaPhysics {
       }
     }
 
-    // Braking force (massive carbon-ceramic Formula brakes ~3.4G at high speed!)
+    // Braking force (carbon-ceramic Formula brakes + aero bite)
     let brakeForce = 0;
     if (!this.isFlipped && !this.isAirborne && this.gear !== 0 && brake > 0) {
-      const maxBrake = 26000 + downforceN * 0.6;
+      const maxBrake = 16000 + downforceN * 0.6;
       if (vFwd > 0.5) brakeForce = -brake * maxBrake;
       else if (vFwd < -0.5) brakeForce = brake * maxBrake;
     }
 
     // Aerodynamic drag & rolling resistance
-    const dragForce = -0.52 * vFwd * Math.abs(vFwd); // tuned so 1000 HP tops out ~395-408 km/h!
-    const latDrag = -0.45 * vLat * Math.abs(vLat);
-    const rollingRes = (this.isOffTrack ? -1.45 : -0.18) * vFwd * 12;
+    const dragForce = -0.44 * vFwd * Math.abs(vFwd); // tuned so 800 HP tops out ~395-400 km/h!
+    const latDrag = -0.32 * vLat * Math.abs(vLat);
+    const rollingRes = (this.isOffTrack ? -0.9 : -0.11) * vFwd * 12;
 
     // Longitudinal acceleration
     const prevVFwd = vFwd;
@@ -352,7 +352,7 @@ export class FormulaPhysics {
           const recoverDamp = 2.6 + counterStrength * 3.8;
           this.yawRate += (0 - this.yawRate) * Math.min(1, recoverDamp * dt);
           const recoverGrip = maxLatForce * (0.62 + counterStrength * 0.32);
-          const desiredLatF = -Math.sign(vLat) * Math.min(Math.abs(vLat) * 11000, recoverGrip);
+          const desiredLatF = -Math.sign(vLat) * Math.min(Math.abs(vLat) * 6600, recoverGrip);
           aLat = (desiredLatF + latDrag) / CAR_SPECS.mass;
           vFwd *= Math.max(0, 1 - 0.10 * dt);
         } else {
@@ -360,7 +360,7 @@ export class FormulaPhysics {
           const spinDamp = 1.45;
           this.yawRate += (targetYawRate * 0.25 - this.yawRate) * Math.min(1, spinDamp * dt);
           const slideGrip = maxLatForce * 0.36;
-          const desiredLatF = -Math.sign(vLat) * Math.min(Math.abs(vLat) * 9000, slideGrip);
+          const desiredLatF = -Math.sign(vLat) * Math.min(Math.abs(vLat) * 5400, slideGrip);
           aLat = (desiredLatF + latDrag) / CAR_SPECS.mass;
           vFwd *= Math.max(0, 1 - 0.30 * dt);
         }

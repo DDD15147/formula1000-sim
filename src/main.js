@@ -451,7 +451,7 @@ function startGame() {
     touchControls.classList.remove('hidden');
     document.body.classList.add('touch-on');
   }
-  showToast('1000 HP READY — GO!', 'good', 1500);
+  showToast('800 HP READY — GO!', 'good', 1500);
 }
 
 function recoverCar() {

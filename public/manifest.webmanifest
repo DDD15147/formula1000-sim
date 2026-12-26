@@ -1,7 +1,7 @@
 {
   "name": "EUROCUP 1000 — F4/F5 레이싱 시뮬레이터",
   "short_name": "EUROCUP 1000",
-  "description": "1톤 1000마력, 초고속 시퀀셜 변속, FOV 100° 포뮬러 레이싱 시뮬레이션",
+  "description": "600kg 800마력, 초고속 시퀀셜 변속, FOV 100° 포뮬러 레이싱 시뮬레이션",
   "start_url": "./",
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],
