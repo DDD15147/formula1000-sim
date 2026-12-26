@@ -42,41 +42,34 @@ renderer.toneMappingExposure = 1.12;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x88b4dc);
-scene.fog = new THREE.FogExp2(0xa6c8e8, 0.00072);
+scene.fog = new THREE.FogExp2(0xb8dbf5, 0.00046);
 
 // Default FOV 100° as requested!
 let baseFov = 100;
 let dynamicFovBoost = true;
 let camDistLock = true;
+let showCarTag = true;
 const camera = new THREE.PerspectiveCamera(baseFov, window.innerWidth / window.innerHeight, 0.12, 2400);
 
-// Sunlit sky dome gradient
+// Bright sunny sky dome matching the reference photos (azure blue + fluffy cumulus clouds)
 function makeSkyDome() {
-  const c = document.createElement('canvas');
-  c.width = 4;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, '#1e508e');
-  grad.addColorStop(0.38, '#5e96cf');
-  grad.addColorStop(0.55, '#bdd6ec');
-  grad.addColorStop(1.0, '#d8e3ec');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 4, 256);
-  const tex = new THREE.CanvasTexture(c);
+  const loader = new THREE.TextureLoader();
+  const tex = loader.load('./sky-sunny.jpg');
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.mapping = THREE.EquirectangularReflectionMapping;
   const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(1800, 24, 16),
+    new THREE.SphereGeometry(1850, 48, 28),
     new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
   );
   scene.add(dome);
 }
 makeSkyDome();
 
-// Lighting (crisp daylight motorsport atmosphere so matte-black car contours pop!)
-const hemiLight = new THREE.HemisphereLight(0xcfe7ff, 0x3b4834, 0.85);
+// Crisp sunny daylight motorsport atmosphere so matte-black car & sponsor ads pop!
+const hemiLight = new THREE.HemisphereLight(0xdff1ff, 0x4b633c, 1.12);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff4e0, 2.1);
+const sunLight = new THREE.DirectionalLight(0xfff8ea, 2.5);
 sunLight.position.set(160, 240, 120);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
@@ -581,32 +574,38 @@ $('set-counter-guide').addEventListener('change', (e) => {
   if (!showCounterGuide) $('counter-hint').classList.add('hidden');
 });
 
-// Horizontal Drag Slider steering
+// Horizontal Drag Slider steering (tap anywhere to jump immediately + drag smoothly!)
 const sliderWrap = $('steer-slider-wrap');
+const sliderTrack = sliderWrap.querySelector('.slider-track');
 const sliderThumb = $('slider-thumb');
 let sliderPointerId = null;
-let sliderOriginX = 0;
-const SLIDER_RANGE_PX = 62;
 
 function updateSliderVisual(val) {
-  sliderThumb.style.left = `${50 - val * 38}%`;
+  sliderThumb.style.left = `${50 - val * 41}%`;
+}
+
+function setSliderFromClientX(clientX) {
+  const rect = sliderTrack.getBoundingClientRect();
+  const centerX = rect.left + rect.width * 0.5;
+  const halfRange = Math.max(40, (rect.width - 52) * 0.5);
+  // Positive steer = LEFT (+1), so tapping/dragging left => positive steer!
+  const norm = -(clientX - centerX) / halfRange;
+  sliderSteer = Math.max(-1, Math.min(1, norm));
+  updateSliderVisual(sliderSteer);
 }
 
 sliderWrap.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   sliderPointerId = e.pointerId;
-  sliderOriginX = e.clientX;
   sliderWrap.setPointerCapture(e.pointerId);
   sound.init();
+  setSliderFromClientX(e.clientX);
 });
 
 sliderWrap.addEventListener('pointermove', (e) => {
   if (e.pointerId !== sliderPointerId) return;
   e.preventDefault();
-  const dx = e.clientX - sliderOriginX;
-  // Positive steer = LEFT (+1), so dragging left (dx < 0) => positive steer!
-  sliderSteer = Math.max(-1, Math.min(1, -dx / SLIDER_RANGE_PX));
-  updateSliderVisual(sliderSteer);
+  setSliderFromClientX(e.clientX);
 });
 
 function releaseSlider(e) {
@@ -825,6 +824,37 @@ function updateHUD() {
     }
   } else {
     ch.classList.add('hidden');
+  }
+
+  // Floating Car-Tracking Gear & Speed Tag
+  const carTag = $('car-tag');
+  if (showCarTag && started) {
+    carTag.classList.remove('hidden');
+    $('car-tag-gear').textContent = physics.getGearLabel();
+    $('car-tag-speed').textContent = String(Math.round(physics.speedKmh));
+    const rpmFill = $('car-tag-rpm-fill');
+    rpmFill.style.width = `${Math.round(rpmNorm * 100)}%`;
+    rpmFill.style.background = rpmNorm > 0.92 ? '#ff3347' : rpmNorm > 0.80 ? '#f5b32e' : '#28b9e6';
+    $('car-tag-gear').style.color = rpmNorm > 0.94 ? '#ff3347' : '#28b9e6';
+
+    if (CAM_MODES[camIndex].id === 'chase') {
+      const anchor = new THREE.Vector3(physics.x, physics.y + 1.75, physics.z);
+      anchor.project(camera);
+      if (anchor.z >= -1 && anchor.z <= 1) {
+        const sx = (anchor.x * 0.5 + 0.5) * window.innerWidth;
+        const sy = (-anchor.y * 0.5 + 0.5) * window.innerHeight;
+        carTag.style.left = `${Math.max(70, Math.min(window.innerWidth - 70, sx))}px`;
+        carTag.style.top = `${Math.max(60, Math.min(window.innerHeight - 60, sy))}px`;
+      } else {
+        carTag.classList.add('hidden');
+      }
+    } else {
+      // Onboard views: pin subtly near top-center so sightline stays clear
+      carTag.style.left = '50%';
+      carTag.style.top = '11%';
+    }
+  } else {
+    carTag.classList.add('hidden');
   }
 
   // Turn badge

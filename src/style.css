@@ -679,6 +679,78 @@ input[type='range'] {
   color: var(--green);
 }
 
+/* Floating Car-Tracking Gear & Speed Tag */
+.car-tag {
+  position: fixed;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -100%);
+  padding: 5px 11px 6px;
+  border-radius: 10px;
+  background: rgba(10, 15, 22, 0.70);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+  z-index: 12;
+  will-change: transform;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+}
+
+.car-tag-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1;
+}
+
+.car-tag-gear {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+.car-tag-divider {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.25);
+  align-self: center;
+}
+
+.car-tag-speed {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  min-width: 34px;
+  text-align: right;
+}
+
+.car-tag-unit {
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+
+.car-tag-rpm {
+  margin-top: 4px;
+  width: 100%;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.car-tag-rpm-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--cyan);
+  border-radius: 99px;
+}
+
 .steer-buttons-wrap {
   display: flex;
   flex-direction: column;
@@ -735,33 +807,35 @@ input[type='range'] {
 
 .slider-track {
   position: relative;
-  width: 170px;
-  height: 44px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  width: min(340px, 50vw);
+  height: 132px;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  cursor: pointer;
 }
 
 .slider-center-tick {
   position: absolute;
   left: 50%;
-  top: 6px;
-  bottom: 6px;
-  width: 2px;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
   transform: translateX(-50%);
-  background: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.4);
+  border-radius: 2px;
 }
 
 .slider-thumb {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
+  width: 52px;
+  height: 112px;
+  border-radius: 18px;
   transform: translate(-50%, -50%);
   background: var(--cyan);
-  box-shadow: 0 4px 14px rgba(40, 185, 230, 0.5);
+  box-shadow: 0 6px 18px rgba(40, 185, 230, 0.55);
   pointer-events: none;
 }
 

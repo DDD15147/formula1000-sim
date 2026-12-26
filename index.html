@@ -117,6 +117,17 @@
           <span id="counter-text">COUNTER</span>
         </div>
 
+        <!-- Floating Car-Tracking Gear & Speed Tag -->
+        <div id="car-tag" class="car-tag hidden">
+          <div class="car-tag-row">
+            <span id="car-tag-gear" class="car-tag-gear">1</span>
+            <span class="car-tag-divider"></span>
+            <span id="car-tag-speed" class="car-tag-speed">0</span>
+            <span class="car-tag-unit">KM/H</span>
+          </div>
+          <div class="car-tag-rpm"><div id="car-tag-rpm-fill" class="car-tag-rpm-fill"></div></div>
+        </div>
+
         <!-- Bottom Left: G-Force & Stability -->
         <div class="hud-bottom-left glass">
           <div class="g-meter">
@@ -220,6 +231,11 @@
         <label class="setting-toggle">
           <span>가속 시 카메라 거리 고정 (끄면 이전 버전처럼 멀어짐)</span>
           <input id="set-cam-lock" type="checkbox" checked />
+        </label>
+
+        <label class="setting-toggle">
+          <span>차량 추종 기어·속도 표시</span>
+          <input id="set-car-tag" type="checkbox" checked />
         </label>
 
         <div class="setting-group">
