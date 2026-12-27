@@ -838,7 +838,7 @@ function updateHUD() {
     $('car-tag-gear').style.color = rpmNorm > 0.94 ? '#ff3347' : '#28b9e6';
 
     if (CAM_MODES[camIndex].id === 'chase') {
-      const anchor = new THREE.Vector3(physics.x, physics.y + 1.75, physics.z);
+      const anchor = new THREE.Vector3(physics.x, physics.y - 0.15, physics.z);
       anchor.project(camera);
       if (anchor.z >= -1 && anchor.z <= 1) {
         const sx = (anchor.x * 0.5 + 0.5) * window.innerWidth;

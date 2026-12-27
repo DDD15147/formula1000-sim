@@ -684,7 +684,7 @@ input[type='range'] {
   position: fixed;
   top: 0;
   left: 0;
-  transform: translate(-50%, -100%);
+  transform: translate(-50%, 14px);
   padding: 5px 11px 6px;
   border-radius: 10px;
   background: rgba(10, 15, 22, 0.70);

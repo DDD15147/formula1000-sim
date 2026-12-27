@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eurocup-1000-v6';
+const CACHE_NAME = 'eurocup-1000-v7';
 const CORE_ASSETS = [
   './',
   './index.html',
